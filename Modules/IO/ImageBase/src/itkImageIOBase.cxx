@@ -1153,6 +1153,68 @@ ImageIOBase::GetDefaultDirection(unsigned int k) const
 }
 
 void
+ImageIOBase::ComputeImageGeometry(unsigned int                 imageDimension,
+                                  std::vector<SizeValueType> & size,
+                                  std::vector<double> &        spacing,
+                                  std::vector<double> &        origin,
+                                  vnl_matrix<double> &         direction) const
+{
+  const unsigned int numberOfDimensionsIO = this->GetNumberOfDimensions();
+
+  size.assign(imageDimension, 1);
+  spacing.assign(imageDimension, 1.0);
+  origin.assign(imageDimension, 0.0);
+  direction.set_size(imageDimension, imageDimension);
+  direction.set_identity();
+
+  for (unsigned int i = 0; i < imageDimension && i < numberOfDimensionsIO; ++i)
+  {
+    size[i] = this->GetDimensions(i);
+    spacing[i] = this->GetSpacing(i);
+    origin[i] = this->GetOrigin(i);
+
+    // Direction cosines are stored as columns of the direction matrix.
+    // If the image dimension is smaller than the dimension of the image in the file
+    // then use the default directions for the dimensions that are kept.
+    const std::vector<double> axis =
+      (numberOfDimensionsIO > imageDimension) ? this->GetDefaultDirection(i) : this->GetDirection(i);
+    for (unsigned int j = 0; j < imageDimension; ++j)
+    {
+      if (j < numberOfDimensionsIO && j < axis.size())
+      {
+        direction[j][i] = axis[j];
+      }
+      else
+      {
+        direction[j][i] = (i == j ? 1.0 : 0.0);
+      }
+    }
+  }
+}
+
+void
+ImageIOBase::FlipAxesWithNegativeSpacing(std::vector<double> & spacing, vnl_matrix<double> & direction)
+{
+  if (direction.cols() != spacing.size())
+  {
+    itkGenericExceptionMacro("Number of direction matrix columns ("
+                             << direction.cols() << ") does not match number of spacing values (" << spacing.size()
+                             << ").");
+  }
+  for (unsigned int i = 0; i < spacing.size(); ++i)
+  {
+    if (spacing[i] < 0)
+    {
+      spacing[i] = -spacing[i];
+      for (unsigned int j = 0; j < direction.rows(); ++j)
+      {
+        direction[j][i] = -direction[j][i];
+      }
+    }
+  }
+}
+
+void
 ImageIOBase::PrintSelf(std::ostream & os, Indent indent) const
 {
   using namespace print_helper;

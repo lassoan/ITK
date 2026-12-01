@@ -22,6 +22,8 @@
 #include "itkSmartPointer.h"
 #include "itkExtractImageFilterRegionCopier.h"
 #include "ITKCommonExport.h"
+#include "vnl/vnl_matrix.h"
+#include <vector>
 
 namespace itk
 {
@@ -50,6 +52,37 @@ public:
 /** Define how to print enumerations */
 extern ITKCommon_EXPORT std::ostream &
                         operator<<(std::ostream & out, const ExtractImageFilterEnums::DirectionCollapseStrategy value);
+
+/** Compute the spacing, origin, and direction of the output image of ExtractImageFilter.
+ *
+ * This non-templated function allows computing the geometry of an extracted image
+ * when image dimensions are only known at run time, the same way as ExtractImageFilter does.
+ *
+ * \param inputSpacing, inputOrigin, inputDirection Geometry of the input image.
+ * \param keptAxes For each input axis: true if the axis is kept in the output
+ *   (size of the extraction region along the axis is non-zero). Only used if the output
+ *   dimension is not larger than the input dimension.
+ * \param outputDimension Dimension of the output image.
+ * \param strategy Strategy to compute the output direction if the output dimension
+ *   is different from the input dimension.
+ * \param outputSpacing, outputOrigin, outputDirection Computed geometry of the output image.
+ *
+ * Throws an exception if the strategy is DIRECTIONCOLLAPSETOSUBMATRIX and the extracted
+ * direction matrix is singular, or if the strategy is DIRECTIONCOLLAPSETOUNKOWN and
+ * the output dimension is different from the input dimension.
+ *
+ * \ingroup ITKCommon
+ */
+ITKCommon_EXPORT void
+ComputeExtractedImageGeometry(const std::vector<double> &                        inputSpacing,
+                              const std::vector<double> &                        inputOrigin,
+                              const vnl_matrix<double> &                         inputDirection,
+                              const std::vector<bool> &                          keptAxes,
+                              unsigned int                                       outputDimension,
+                              ExtractImageFilterEnums::DirectionCollapseStrategy strategy,
+                              std::vector<double> &                              outputSpacing,
+                              std::vector<double> &                              outputOrigin,
+                              vnl_matrix<double> &                               outputDirection);
 
 
 /** \class ExtractImageFilter

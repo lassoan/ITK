@@ -129,99 +129,40 @@ ExtractImageFilter<TInputImage, TOutputImage>::GenerateOutputInformation()
     const typename InputImageType::DirectionType & inputDirection = inputPtr->GetDirection();
     const typename InputImageType::PointType &     inputOrigin = inputPtr->GetOrigin();
 
-    typename OutputImageType::SpacingType   outputSpacing;
-    typename OutputImageType::DirectionType outputDirection;
-    typename OutputImageType::PointType     outputOrigin;
-    outputOrigin.Fill(0.0);
+    std::vector<double> inputSpacingVector(inputSpacing.begin(), inputSpacing.end());
+    std::vector<double> inputOriginVector(inputOrigin.begin(), inputOrigin.end());
+    std::vector<bool>   keptAxes(InputImageDimension);
+    for (unsigned int i = 0; i < InputImageDimension; ++i)
+    {
+      keptAxes[i] = (m_ExtractionRegion.GetSize()[i] != 0);
+    }
+    std::vector<double> outputSpacingVector;
+    std::vector<double> outputOriginVector;
+    vnl_matrix<double>  outputDirectionMatrix;
+    try
+    {
+      ComputeExtractedImageGeometry(inputSpacingVector,
+                                    inputOriginVector,
+                                    inputDirection.GetVnlMatrix().as_matrix(),
+                                    keptAxes,
+                                    OutputImageDimension,
+                                    m_DirectionCollapseStrategy,
+                                    outputSpacingVector,
+                                    outputOriginVector,
+                                    outputDirectionMatrix);
+    }
+    catch (const ExceptionObject & e)
+    {
+      itkExceptionMacro(<< e.GetDescription());
+    }
 
-    if (static_cast<unsigned int>(OutputImageDimension) > static_cast<unsigned int>(InputImageDimension))
+    typename OutputImageType::SpacingType   outputSpacing;
+    typename OutputImageType::PointType     outputOrigin;
+    typename OutputImageType::DirectionType outputDirection(outputDirectionMatrix);
+    for (unsigned int i = 0; i < OutputImageDimension; ++i)
     {
-      // copy the input to the output and fill the rest of the
-      // output with zeros.
-      for (unsigned int i = 0; i < InputImageDimension; ++i)
-      {
-        outputSpacing[i] = inputSpacing[i];
-        outputOrigin[i] = inputOrigin[i];
-        for (unsigned int dim = 0; dim < InputImageDimension; ++dim)
-        {
-          outputDirection[i][dim] = inputDirection[i][dim];
-        }
-      }
-      for (unsigned int i = InputImageDimension; i < OutputImageDimension; ++i)
-      {
-        outputSpacing[i] = 1.0;
-        outputOrigin[i] = 0.0;
-        for (unsigned int dim = 0; dim < InputImageDimension; ++dim)
-        {
-          outputDirection[i][dim] = 0.0;
-        }
-        outputDirection[i][i] = 1.0;
-      }
-    }
-    else
-    {
-      // copy the non-collapsed part of the input spacing and origin to the
-      // output
-      outputDirection.SetIdentity();
-      int nonZeroCount = 0;
-      for (unsigned int i = 0; i < InputImageDimension; ++i)
-      {
-        if (m_ExtractionRegion.GetSize()[i])
-        {
-          outputSpacing[nonZeroCount] = inputSpacing[i];
-          outputOrigin[nonZeroCount] = inputOrigin[i];
-          int nonZeroCount2 = 0;
-          for (unsigned int dim = 0; dim < InputImageDimension; ++dim)
-          {
-            if (m_ExtractionRegion.GetSize()[dim])
-            {
-              outputDirection[nonZeroCount][nonZeroCount2] = inputDirection[i][dim];
-              ++nonZeroCount2;
-            }
-          }
-          ++nonZeroCount;
-        }
-      }
-    }
-    // if the filter changes from a higher to a lower dimension, or
-    // if, after rebuilding the direction cosines, there's a zero
-    // length cosine vector, reset the directions to identity
-    // or throw an exception, depending on the collapse strategy.
-    if (static_cast<int>(InputImageDimension) != static_cast<int>(OutputImageDimension))
-    {
-      switch (m_DirectionCollapseStrategy)
-      {
-        case DirectionCollapseStrategyEnum::DIRECTIONCOLLAPSETOIDENTITY:
-        {
-          outputDirection.SetIdentity();
-        }
-        break;
-        case DirectionCollapseStrategyEnum::DIRECTIONCOLLAPSETOSUBMATRIX:
-        {
-          if (vnl_determinant(outputDirection.GetVnlMatrix()) == 0.0)
-          {
-            itkExceptionMacro("Invalid submatrix extracted for collapsed direction.");
-          }
-        }
-        break;
-        case DirectionCollapseStrategyEnum::DIRECTIONCOLLAPSETOGUESS:
-        {
-          if (vnl_determinant(outputDirection.GetVnlMatrix()) == 0.0)
-          {
-            outputDirection.SetIdentity();
-          }
-        }
-        break;
-        case DirectionCollapseStrategyEnum::DIRECTIONCOLLAPSETOUNKOWN:
-        default:
-        {
-          itkExceptionMacro(
-            << "It is required that the strategy for collapsing the direction matrix be explicitly specified. "
-            << "Set with either myfilter->SetDirectionCollapseToIdentity() or "
-               "myfilter->SetDirectionCollapseToSubmatrix() "
-            << typeid(ImageBase<InputImageDimension> *).name());
-        }
-      }
+      outputSpacing[i] = outputSpacingVector[i];
+      outputOrigin[i] = outputOriginVector[i];
     }
     // set the spacing and origin
     outputPtr->SetSpacing(outputSpacing);

@@ -1726,6 +1726,7 @@ set(ITKCommonGTests
     itkDerefGTest.cxx
     itkDiffusionTensor3DGTest.cxx
     itkExceptionObjectGTest.cxx
+    itkExtractImageFilterGTest.cxx
     itkFixedArrayGTest.cxx
     itkImageNeighborhoodOffsetsGTest.cxx
     itkImageGTest.cxx

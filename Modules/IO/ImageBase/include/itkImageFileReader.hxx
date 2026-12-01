@@ -142,96 +142,31 @@ ImageFileReader<TOutputImage, ConvertPixelTraits>::GenerateOutputInformation()
   m_ImageIO->SetFileName(this->GetFileName().c_str());
   m_ImageIO->ReadImageInformation();
 
-  SizeType                             dimSize;
-  double                               spacing[TOutputImage::ImageDimension];
-  double                               origin[TOutputImage::ImageDimension];
-  typename TOutputImage::DirectionType direction;
+  std::vector<SizeValueType> sizeIO;
+  std::vector<double>        spacingIO;
+  std::vector<double>        originIO;
+  vnl_matrix<double>         directionIO;
+  m_ImageIO->ComputeImageGeometry(TOutputImage::ImageDimension, sizeIO, spacingIO, originIO, directionIO);
 
-  std::vector<std::vector<double>> directionIO;
-
-  const unsigned int numberOfDimensionsIO = m_ImageIO->GetNumberOfDimensions();
-
-  if (numberOfDimensionsIO > TOutputImage::ImageDimension)
-  {
-    for (unsigned int k = 0; k < numberOfDimensionsIO; ++k)
-    {
-      directionIO.push_back(m_ImageIO->GetDefaultDirection(k));
-    }
-  }
-  else
-  {
-    for (unsigned int k = 0; k < numberOfDimensionsIO; ++k)
-    {
-      directionIO.push_back(m_ImageIO->GetDirection(k));
-    }
-  }
-
-  std::vector<double> axis;
-
-  for (unsigned int i = 0; i < TOutputImage::ImageDimension; ++i)
-  {
-    if (i < numberOfDimensionsIO)
-    {
-      dimSize[i] = m_ImageIO->GetDimensions(i);
-      spacing[i] = m_ImageIO->GetSpacing(i);
-      origin[i] = m_ImageIO->GetOrigin(i);
-
-      // Please note: direction cosines are stored as columns of the
-      // direction matrix
-      axis = directionIO[i];
-      for (unsigned int j = 0; j < TOutputImage::ImageDimension; ++j)
-      {
-        if (j < numberOfDimensionsIO && j < axis.size())
-        {
-          direction[j][i] = axis[j];
-        }
-        else
-        {
-          direction[j][i] = (i == j ? 1.0 : 0.0);
-        }
-      }
-    }
-    else
-    {
-      // Number of dimensions in the output is more than number of dimensions
-      // in the ImageIO object (the file).  Use default values for the size,
-      // spacing, origin and direction for the final (degenerate) dimensions.
-      dimSize[i] = 1;
-      spacing[i] = 1.0;
-      origin[i] = 0.0;
-      for (unsigned int j = 0; j < TOutputImage::ImageDimension; ++j)
-      {
-        if (i == j)
-        {
-          direction[j][i] = 1.0;
-        }
-        else
-        {
-          direction[j][i] = 0.0;
-        }
-      }
-    }
-  }
-  MetaDataDictionary & thisDic = m_ImageIO->GetMetaDataDictionary();
   // Store original directions and spacing
-
-  EncapsulateMetaData<std::vector<double>>(
-    thisDic, "ITK_original_spacing", std::vector<double>(spacing, spacing + TOutputImage::ImageDimension));
-  EncapsulateMetaData<typename TOutputImage::DirectionType>(thisDic, "ITK_original_direction", direction);
+  MetaDataDictionary & thisDic = m_ImageIO->GetMetaDataDictionary();
+  EncapsulateMetaData<std::vector<double>>(thisDic, "ITK_original_spacing", spacingIO);
+  EncapsulateMetaData<typename TOutputImage::DirectionType>(
+    thisDic, "ITK_original_direction", typename TOutputImage::DirectionType(directionIO));
 
   // Spacing is expected to be greater than 0
   // If negative, flip image direction along this axis.
-  // and store this information in the metadata
+  ImageIOBase::FlipAxesWithNegativeSpacing(spacingIO, directionIO);
+
+  SizeType                             dimSize;
+  typename TOutputImage::SpacingType   spacing;
+  typename TOutputImage::PointType     origin;
+  typename TOutputImage::DirectionType direction(directionIO);
   for (unsigned int i = 0; i < TOutputImage::ImageDimension; ++i)
   {
-    if (spacing[i] < 0)
-    {
-      spacing[i] = -spacing[i];
-      for (unsigned int j = 0; j < TOutputImage::ImageDimension; ++j)
-      {
-        direction[j][i] = -direction[j][i];
-      }
-    }
+    dimSize[i] = sizeIO[i];
+    spacing[i] = spacingIO[i];
+    origin[i] = originIO[i];
   }
   output->SetSpacing(spacing);     // Set the image spacing
   output->SetOrigin(origin);       // Set the image origin

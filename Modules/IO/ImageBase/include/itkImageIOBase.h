@@ -34,6 +34,7 @@
 #include "itkImageRegionSplitterBase.h"
 #include "itkCommonEnums.h"
 
+#include "vnl/vnl_matrix.h"
 #include "vnl/vnl_vector.h"
 #include "vcl_compiler.h"
 
@@ -218,6 +219,33 @@ public:
    *  images whose dimension is smaller than the image dimension in file.  */
   virtual std::vector<double>
   GetDefaultDirection(unsigned int k) const;
+
+  /** Get the size, spacing, origin, and direction of an image of the specified dimension
+   * from the image information, the same way as ImageFileReader sets them in its output image.
+   *
+   * This allows reading images whose dimension is only known at run time without itk::Image,
+   * by calling ReadImageInformation(), this method, FlipAxesWithNegativeSpacing(), and Read().
+   *
+   * If the image has more dimensions than \c imageDimension then the extra dimensions are dropped
+   * and the direction is computed from GetDefaultDirection(). If the image has fewer dimensions then
+   * the missing dimensions get size 1, spacing 1, origin 0, and identity direction.
+   *
+   * Spacing may be negative, use FlipAxesWithNegativeSpacing() to make it positive.
+   *
+   * The direction cosines of axis \c i are stored in column \c i of the \c direction matrix. */
+  void
+  ComputeImageGeometry(unsigned int                 imageDimension,
+                       std::vector<SizeValueType> & size,
+                       std::vector<double> &        spacing,
+                       std::vector<double> &        origin,
+                       vnl_matrix<double> &         direction) const;
+
+  /** Make spacing positive, by negating negative spacing values along with the
+   * corresponding column of the direction matrix (the direction cosines of the axis).
+   * Physical location of voxels does not change, as the product of direction and spacing
+   * remains the same. ImageFileReader applies this to its output image. */
+  static void
+  FlipAxesWithNegativeSpacing(std::vector<double> & spacing, vnl_matrix<double> & direction);
 
   /** Specify the region of the image data to either read or
    * write. The IORegion specifies the part of the image to read or
